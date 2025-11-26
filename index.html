@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>東京自助行 2024</title>
+    <meta name="description" content="2024東京行 11/29~12/6 行程助手">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2060/2060250.png">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts: Noto Sans JP (日系風格) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <!-- Firebase Import Map -->
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+          "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+        }
+      }
+    </script>
+
+    <style>
+        body { font-family: 'Noto Sans JP', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+        .pt-safe { padding-top: env(safe-area-inset-top); }
+        
+        /* 隱藏捲軸 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* 卡片標籤樣式 */
+        .tag-reserved { @apply bg-red-100 text-red-600 border border-red-200; }
+        .tag-food { @apply bg-orange-50 text-orange-600 border border-orange-100; }
+        .tag-transport { @apply bg-blue-50 text-blue-600 border border-blue-100; }
+        .tag-spot { @apply bg-green-50 text-green-600 border border-green-100; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- Top Bar: 日期選擇器 -->
+    <header class="bg-white/90 backdrop-blur-sm pt-safe shadow-sm z-20">
+        <div class="flex justify-between items-center px-4 py-2">
+            <h1 class="font-bold text-lg tracking-widest text-gray-800">TOKYO <span class="text-xs font-normal text-gray-400">2024</span></h1>
+            <button id="seed-btn" class="text-xs bg-gray-100 px-2 py-1 rounded text-gray-400"><i class="fa-solid fa-cloud-arrow-up"></i> 重置資料</button>
+        </div>
+        <!-- Date Scroller -->
+        <div class="flex overflow-x-auto no-scrollbar px-4 pb-2 gap-3" id="date-scroll-container">
+            <!-- JS will inject dates here -->
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="main-content" class="flex-1 overflow-y-auto no-scrollbar relative p-4 pb-24">
+        
+        <!-- View: 行程 (Itinerary) -->
+        <div id="view-itinerary" class="space-y-4">
+            <!-- 天氣看板 -->
+            <div id="weather-card" class="bg-gradient-to-r from-blue-400 to-blue-500 rounded-xl p-4 text-white shadow-lg mb-6 hidden">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <p class="text-sm opacity-90"><i class="fa-solid fa-location-dot"></i> <span id="weather-loc">東京</span></p>
+                        <h2 class="text-3xl font-bold mt-1" id="weather-temp">--°C</h2>
+                    </div>
+                    <div class="text-right">
+                        <i id="weather-icon" class="fa-solid fa-cloud-sun text-4xl mb-1"></i>
+                        <p class="text-xs" id="weather-desc">載入中...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 行程列表容器 -->
+            <div id="timeline-container" class="space-y-4 pb-10">
+                <div class="text-center text-gray-400 mt-10">
+                    <i class="fa-solid fa-circle-notch fa-spin"></i> 資料讀取中...
+                </div>
+            </div>
+        </div>
+
+        <!-- View: 工具 (Tools) -->
+        <div id="view-tools" class="hidden space-y-4">
+            <!-- 住宿卡片 -->
+            <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+                <h3 class="text-gray-400 text-xs font-bold tracking-wider mb-2">ACCOMMODATION</h3>
+                <div class="flex items-start gap-3">
+                    <div class="bg-indigo-100 text-indigo-600 w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-bed"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-lg">Omotenashi HOTEL FamilyStay</h2>
+                        <p class="text-sm text-gray-500 mt-1">上野 / 秋葉原區域</p>
+                        <a href="https://www.google.com/maps/search/?api=1&query=Omotenashi+HOTEL+FamilyStay+Tokyo" target="_blank" class="inline-block mt-3 text-sm text-indigo-600 font-medium">
+                            <i class="fa-solid fa-map-location-dot"></i> 導航至飯店
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 航班卡片 -->
+            <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+                <h3 class="text-gray-400 text-xs font-bold tracking-wider mb-2">FLIGHTS</h3>
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div class="text-center">
+                            <span class="block text-2xl font-bold">KHH</span>
+                            <span class="text-xs text-gray-400">高雄</span>
+                        </div>
+                        <div class="flex-1 px-4 text-center">
+                            <i class="fa-solid fa-plane text-gray-300"></i>
+                            <div class="text-xs text-gray-500 font-mono mt-1">IT280</div>
+                        </div>
+                        <div class="text-center">
+                            <span class="block text-2xl font-bold">NRT</span>
+                            <span class="text-xs text-gray-400">成田</span>
+                        </div>
+                    </div>
+                    <div class="bg-gray-50 rounded-lg p-3 text-sm text-center text-gray-600">
+                        <span class="font-bold text-gray-800">11/29</span> 06:30 <i class="fa-solid fa-arrow-right mx-2 text-xs"></i> 10:35
+                    </div>
+                </div>
+            </div>
+             
+             <!-- 緊急聯絡 -->
+            <div class="bg-red-50 rounded-xl p-5 border border-red-100">
+                <h3 class="text-red-400 text-xs font-bold tracking-wider mb-2">EMERGENCY</h3>
+                <div class="space-y-2">
+                    <a href="tel:119" class="flex items-center gap-3 text-gray-700 bg-white p-3 rounded shadow-sm">
+                        <i class="fa-solid fa-truck-medical text-red-500"></i> 119 (火警/救護)
+                    </a>
+                    <a href="tel:110" class="flex items-center gap-3 text-gray-700 bg-white p-3 rounded shadow-sm">
+                        <i class="fa-solid fa-user-shield text-blue-500"></i> 110 (警察)
+                    </a>
+                    <div class="text-xs text-gray-500 mt-2 px-1">
+                        * 台北駐日經濟文化代表處: +81-3-3280-7811
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bg-white border-t border-gray-200 fixed bottom-0 w-full pb-safe z-30">
+        <div class="grid grid-cols-2 h-14">
+            <button onclick="switchView('itinerary')" id="nav-itinerary" class="text-blue-600 flex flex-col items-center justify-center">
+                <i class="fa-solid fa-calendar-day text-lg mb-1"></i>
+                <span class="text-[10px] font-medium">行程</span>
+            </button>
+            <button onclick="switchView('tools')" id="nav-tools" class="text-gray-400 flex flex-col items-center justify-center hover:text-blue-500">
+                <i class="fa-solid fa-suitcase text-lg mb-1"></i>
+                <span class="text-[10px] font-medium">工具</span>
+            </button>
+        </div>
+    </nav>
+
+    <script type="module" src="./app.js"></script>
+    <script>
+        // Global View Switcher
+        window.switchView = (viewName) => {
+            const itinerary = document.getElementById('view-itinerary');
+            const tools = document.getElementById('view-tools');
+            const navItin = document.getElementById('nav-itinerary');
+            const navTools = document.getElementById('nav-tools');
+
+            if (viewName === 'itinerary') {
+                itinerary.classList.remove('hidden');
+                tools.classList.add('hidden');
+                navItin.classList.replace('text-gray-400', 'text-blue-600');
+                navTools.classList.replace('text-blue-600', 'text-gray-400');
+            } else {
+                itinerary.classList.add('hidden');
+                tools.classList.remove('hidden');
+                navItin.classList.replace('text-blue-600', 'text-gray-400');
+                navTools.classList.replace('text-gray-400', 'text-blue-600');
+            }
+        }
+    </script>
+</body>
+</html>
